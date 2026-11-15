@@ -1,14 +1,10 @@
 import type { Credito } from "../../types";
-
-/** Resultado de la selección de cartera con la mochila 0/1. */
-export interface CarteraOptima {
-  /** Préstamos elegidos por el algoritmo, en el orden original del dataset. */
-  creditosSeleccionados: Credito[];
-  /** Suma de los intereses que generarán los préstamos elegidos (USD). */
-  gananciaTotal: number;
-  /** Suma de los montos de los préstamos elegidos (USD). */
-  presupuestoUsado: number;
-}
+import {
+  evaluarCreditos,
+  valorAjustadoPorRiesgo,
+  type EvaluacionCredito,
+} from "../creditQuality";
+import type { CarteraOptima, DetalleCreditoSeleccionado } from "../types";
 
 /** Factor para trabajar con centavos y evitar los decimales flotantes. */
 const ESCALA = 100;
@@ -31,25 +27,40 @@ interface ItemMochila {
   credito: Credito;
   /** Peso del artículo: monto del préstamo en centavos, ya normalizado. */
   peso: number;
-  /** Valor del artículo: ganancia por intereses en centavos. */
+  /** Valor del artículo: interés ajustado por riesgo en centavos. */
   valor: number;
+  /** Interés nominal: `loanAmt * (loanIntRate / 100)`. */
+  ganancia: number;
+  /** Interés ponderado por la calidad crediticia. */
+  gananciaAjustada: number;
+  /** Evaluación de riesgo y motivos del préstamo. */
+  evaluacion: EvaluacionCredito;
   /** Posición original dentro del dataset, para conservar el orden. */
   orden: number;
 }
 
 const CARTERA_VACIA: CarteraOptima = {
   creditosSeleccionados: [],
+  detalles: [],
   gananciaTotal: 0,
+  gananciaAjustada: 0,
   presupuestoUsado: 0,
+  calidadPromedio: 0,
 };
 
 /**
  * Optimización de cartera con el problema de la mochila 0/1.
  *
- * Cada préstamo se puede tomar una sola vez (0/1). El peso es el monto del
- * préstamo y el valor es la ganancia por intereses:
- * `loanAmt * (loanIntRate / 100)`. Se maximiza la ganancia total sin que la
- * suma de los montos supere `presupuestoMaximo`.
+ * Cada préstamo se puede tomar una sola vez (0/1). El peso sigue siendo el
+ * monto solicitado, pero el valor ya no es solo el interés: se ajusta por la
+ * calidad crediticia calculada a partir de la matriz de correlación.
+ *
+ * Variables que pesan en la decisión (correlación con `loan_status`):
+ * `loan_percent_income` (+0.38), `loan_int_rate` (+0.34), `person_income`
+ * (-0.14), `loan_amnt` (+0.11) y `person_emp_length` (-0.09). La calidad se
+ * aplica con `valorAjustadoPorRiesgo`: el interés se multiplica por un factor
+ * entre 0.25 y 1.00, de modo que dos préstamos con la misma ganancia nominal no
+ * valen lo mismo si uno tiene un perfil claramente más riesgoso.
  *
  * Los montos se multiplican por 100 (centavos) y se redondean para trabajar
  * únicamente con enteros. Además, los pesos se dividen por su máximo común
@@ -72,14 +83,32 @@ export function optimizarCartera(
     Math.round(presupuestoMaximo * ESCALA),
   );
 
-  // Artículos válidos: monto positivo que quepa y ganancia positiva.
+  const evaluaciones = evaluarCreditos(creditos);
+
+  // Artículos válidos: monto positivo que quepa y valor positivo.
   const items: ItemMochila[] = creditos
-    .map((credito, orden) => ({
-      credito,
-      orden,
-      peso: Math.round(credito.loanAmt * ESCALA),
-      valor: Math.round(credito.loanAmt * (credito.loanIntRate / 100) * ESCALA),
-    }))
+    .flatMap((credito, orden) => {
+      const evaluacion = evaluaciones.get(credito.id);
+      if (!evaluacion) return [];
+
+      const ganancia = credito.loanAmt * (credito.loanIntRate / 100);
+      const gananciaAjustada = valorAjustadoPorRiesgo(
+        ganancia,
+        evaluacion.calidad,
+      );
+
+      return [
+        {
+          credito,
+          orden,
+          evaluacion,
+          ganancia,
+          gananciaAjustada,
+          peso: Math.round(credito.loanAmt * ESCALA),
+          valor: Math.round(gananciaAjustada * ESCALA),
+        },
+      ];
+    })
     .filter(
       (item) =>
         Number.isFinite(item.peso) &&
@@ -109,7 +138,7 @@ export function optimizarCartera(
     return construirResultado(items);
   }
 
-  // Tabla DP unidimensional: dp[c] = mejor ganancia con capacidad c.
+  // Tabla DP unidimensional: dp[c] = mejor valor ajustado con capacidad c.
   const anchoFila = capacidad + 1;
   const dp = new Float64Array(anchoFila);
 
@@ -161,20 +190,42 @@ export function optimizarCartera(
 function construirResultado(items: ItemMochila[]): CarteraOptima {
   const elegidos = [...items].sort((a, b) => a.orden - b.orden);
 
-  const gananciaTotal = elegidos.reduce(
-    (acc, item) =>
-      acc + item.credito.loanAmt * (item.credito.loanIntRate / 100),
+  const detalles: DetalleCreditoSeleccionado[] = elegidos.map((item) => ({
+    credito: item.credito,
+    evaluacion: item.evaluacion,
+    ganancia: item.ganancia,
+    gananciaAjustada: item.gananciaAjustada,
+  }));
+
+  const gananciaTotal = detalles.reduce(
+    (total, detalle) => total + detalle.ganancia,
     0,
   );
 
-  const presupuestoUsado = elegidos.reduce(
-    (acc, item) => acc + item.credito.loanAmt,
+  const gananciaAjustada = detalles.reduce(
+    (total, detalle) => total + detalle.gananciaAjustada,
     0,
   );
+
+  const presupuestoUsado = detalles.reduce(
+    (total, detalle) => total + detalle.credito.loanAmt,
+    0,
+  );
+
+  const calidadPromedio =
+    detalles.length === 0
+      ? 0
+      : detalles.reduce(
+          (total, detalle) => total + detalle.evaluacion.calidad,
+          0,
+        ) / detalles.length;
 
   return {
-    creditosSeleccionados: elegidos.map((item) => item.credito),
+    creditosSeleccionados: detalles.map((detalle) => detalle.credito),
+    detalles,
     gananciaTotal,
+    gananciaAjustada,
     presupuestoUsado,
+    calidadPromedio,
   };
 }

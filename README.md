@@ -54,13 +54,20 @@ mi-proyecto-riesgo/
 │   │   │   └── index.ts                  # Exporta búsquedas y tipos
 │   │   ├── greedy/
 │   │   │   ├── dijkstra.ts               # Grafo de grados + camino mínimo, O((V+E) log V)
-│   │   │   ├── knapsackGreedy.ts          # Mochila 0/1 voraz, O(n log n)
+│   │   │   ├── knapsackGreedy.ts          # Mochila 0/1 voraz por densidad ajustada, O(n log n)
 │   │   │   └── index.ts                  # Exporta Dijkstra y el voraz
+│   │   ├── optimization/
+│   │   │   ├── creditQuality.ts          # Matriz de correlación y puntuación de riesgo
+│   │   │   ├── types.ts                  # CarteraOptima + justificación por préstamo
+│   │   │   └── dynamicProgramming/
+│   │   │       └── knapsack.ts           # Mochila 0/1 con valor ajustado por riesgo
 │   │   └── types.ts                      # Interfaz Credito + tipos de orden/búsqueda
 │   │
 │   ├── components/
 │   │   ├── dashboard/
 │   │   │   ├── PanelAnalizador.tsx       # Editor, resultados, recurrencia y comparación
+│   │   │   ├── MatrizCorrelacion.tsx     # Heatmap y variables que influyen en la decisión
+│   │   │   ├── TablaCarteraOptima.tsx    # Cartera elegida con justificación por préstamo
 │   │   │   ├── TablaPrestamos.tsx        # Recibe el array ya ordenado
 │   │   │   ├── PanelOrdenamiento.tsx     # Selects de método, variable y sentido
 │   │   │   ├── PanelBusqueda.tsx         # Selects de método, variable y valor
@@ -121,10 +128,12 @@ cartera.
 - **Búsqueda**: secuencial, binaria, ternaria y por interpolación. Antes de
   buscar se ordena una copia de los datos por la variable elegida, requisito de
   los tres últimos algoritmos.
-- **Optimización de cartera**: compara la mochila 0/1 resuelta con programación
-  dinámica contra un algoritmo voraz. Ambas variantes comparten presupuesto y
-  formato de resultado; la interfaz guarda tiempo, ganancia y cantidad de
-  préstamos de cada ejecución para compararlas.
+- **Optimización de cartera**: muestra la matriz de correlación y las variables
+  que influyen en la decisión (`loan_percent_income`, `loan_int_rate`,
+  `person_income`, `loan_amnt` y `person_emp_length` frente a `loan_status`).
+  Compara la mochila 0/1 resuelta con programación dinámica contra un algoritmo
+  voraz; ambos maximizan el interés ajustado por la calidad crediticia del
+  solicitante. La tabla final explica por qué se eligió cada préstamo.
 - **Análisis de Grafo**: los grados `loan_grade` son los nodos y las
   aristas pesan la tasa de interés media conjunta de dos grados. El camino de
   menor costo se calcula desde el grado A hasta el destino elegido.
