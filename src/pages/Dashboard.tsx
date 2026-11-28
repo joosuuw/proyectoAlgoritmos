@@ -1,11 +1,14 @@
 import { useMemo, useState } from "react";
 import Sidebar, { type ModuleId } from "../components/layout/Sidebar";
+import BusquedaTextual from "./BusquedaTextual";
 import PanelAnalizador from "../components/dashboard/PanelAnalizador";
 import PanelBusqueda from "../components/dashboard/PanelBusqueda";
 import PanelOrdenamiento from "../components/dashboard/PanelOrdenamiento";
 import StatsCards from "../components/dashboard/StatsCards";
 import TablaPrestamos from "../components/dashboard/TablaPrestamos";
 import Grafo from "./Grafo";
+import IndexacionAvanzada from "./IndexacionAvanzada";
+import Inicio from "./Inicio";
 import Optimizacion from "./Optimizacion";
 import { useCreditData } from "../hooks/useCreditData";
 import { useCreditSearch } from "../hooks/useCreditSearch";
@@ -19,8 +22,10 @@ interface HeroContent {
 
 const HERO_CONTENT: Record<ModuleId, HeroContent> = {
   inicio: {
-    eyebrow: "Módulo",
+    eyebrow: "Bienvenida",
     title: "Inicio",
+    subtitle:
+      "Qué hace el programa, qué funcionalidades incluye y qué algoritmos resuelve, en una sola vista.",
   },
   analizador: {
     eyebrow: "Herramientas",
@@ -39,6 +44,18 @@ const HERO_CONTENT: Record<ModuleId, HeroContent> = {
     title: "Búsqueda",
     subtitle:
       "Encuentra préstamos por un valor exacto con búsqueda secuencial, binaria, ternaria o por interpolación, y compara el costo de cada búsqueda.",
+  },
+  textual: {
+    eyebrow: "Módulo",
+    title: "Búsqueda Textual",
+    subtitle:
+      "Busca categorías y fragmentos de texto con KMP y con una búsqueda ingenua, y compara sus comparaciones, tiempo y estrategia.",
+  },
+  indexacion: {
+    eyebrow: "Módulo",
+    title: "Indexación avanzada",
+    subtitle:
+      "Indexa clientes con árboles AVL y Rojo-Negro, inserta y elimina registros, y compara altura, reequilibrio y tiempos de búsqueda.",
   },
   optimizacion: {
     eyebrow: "Módulo",
@@ -72,13 +89,15 @@ export default function Dashboard() {
     clearSort,
   } = useCreditData();
 
-  const [module, setModule] = useState<ModuleId>("ordenamiento");
+  const [module, setModule] = useState<ModuleId>("inicio");
   const { theme, toggleTheme } = useTheme();
   const search = useCreditSearch(creditos);
 
   const canClear = !(sortKey === "id" && order === "asc");
   const isAnalyzer = module === "analizador";
   const isInicio = module === "inicio";
+  const isTextual = module === "textual";
+  const isIndexing = module === "indexacion";
   const isOptimization = module === "optimizacion";
   const isGraph = module === "grafos";
   const isFiltered = module === "busqueda" && search.outcome !== null;
@@ -111,6 +130,15 @@ export default function Dashboard() {
           <h1>{hero.title}</h1>
           {hero.subtitle && <p className="hero__subtitle">{hero.subtitle}</p>}
         </header>
+
+        {isInicio && (
+          <Inicio
+            stats={stats}
+            loading={loading}
+            error={error}
+            onNavigate={setModule}
+          />
+        )}
 
         {isAnalyzer && <PanelAnalizador theme={theme} />}
 
@@ -146,11 +174,15 @@ export default function Dashboard() {
 
             {module === "busqueda" && <PanelBusqueda search={search} />}
 
+            {isTextual && <BusquedaTextual creditos={creditos} />}
+
+            {isIndexing && <IndexacionAvanzada creditos={creditos} />}
+
             {isOptimization && <Optimizacion creditos={creditos} />}
 
             {isGraph && <Grafo creditos={creditos} />}
 
-            {!isOptimization && !isGraph && (
+            {!isTextual && !isIndexing && !isOptimization && !isGraph && (
               <TablaPrestamos
                 creditos={tableData}
                 sortKey={tableSortKey}

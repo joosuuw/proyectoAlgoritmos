@@ -52,6 +52,19 @@ mi-proyecto-riesgo/
 │   │   │   ├── ternarySearch.ts          # Búsqueda ternaria, O(log₃ n)
 │   │   │   ├── interpolationSearch.ts    # Por interpolación, O(log log n)
 │   │   │   └── index.ts                  # Exporta búsquedas y tipos
+│   │   ├── text/
+│   │   │   ├── kmp.ts                    # KMP con tabla LPS, O(N + m)
+│   │   │   ├── naiveSearch.ts            # Búsqueda ingenua, O(N·m)
+│   │   │   ├── searchField.ts            # Recorrido común y métricas
+│   │   │   ├── types.ts                  # Contratos de búsqueda textual
+│   │   │   └── index.ts                  # Exporta KMP, ingenua y tipos
+│   │   ├── trees/
+│   │   │   ├── avl.ts                    # AVL: balance por altura, O(log n)
+│   │   │   ├── redBlack.ts               # Rojo-Negro: balance por color, O(log n)
+│   │   │   ├── clientes.ts               # Cliente indexable y cliente de prueba
+│   │   │   ├── operation.ts              # Medición de la última operación
+│   │   │   ├── types.ts                  # Contrato común de índices
+│   │   │   └── index.ts                  # Exporta AVL, Rojo-Negro y tipos
 │   │   ├── greedy/
 │   │   │   ├── dijkstra.ts               # Grafo de grados + camino mínimo, O((V+E) log V)
 │   │   │   ├── knapsackGreedy.ts          # Mochila 0/1 voraz por densidad ajustada, O(n log n)
@@ -77,11 +90,16 @@ mi-proyecto-riesgo/
 │   ├── hooks/
 │   │   ├── useCreditData.ts              # Carga CSV, estado y ejecución
 │   │   ├── useCreditSearch.ts            # Búsquedas con múltiples resultados
+│   │   ├── useTextSearch.ts              # KMP vs. ingenua y categorías
+│   │   ├── useIndexacion.ts              # AVL vs. Rojo-Negro y mediciones
 │   │   ├── useAlgorithmAnalyzer.ts       # Estado, análisis y comparación
 │   │   └── useTheme.ts                   # Tema claro/oscuro persistente
 │   │
 │   ├── pages/
 │   │   ├── Dashboard.tsx                 # Página principal
+│   │   ├── Inicio.tsx                    # Descripción general del programa
+│   │   ├── BusquedaTextual.tsx           # KMP vs. búsqueda ingenua
+│   │   ├── IndexacionAvanzada.tsx        # AVL vs. Rojo-Negro
 │   │   ├── Grafo.tsx                     # Módulo de grafos con Dijkstra
 │   │   └── Optimizacion.tsx              # Comparación mochila DP vs. voraz
 │   ├── main.tsx
@@ -117,10 +135,13 @@ original por número de registro. La tabla muestra los 12 campos del dataset.
 ## Módulos
 
 El sidebar permite cambiar entre módulos sin recargar la página. Ordenamiento y
-búsqueda comparten las estadísticas y la tabla de préstamos; **Analizar
-algoritmos** es un espacio de trabajo independiente que no muestra datos de la
-cartera.
+búsqueda comparten las estadísticas y la tabla de préstamos; **Búsqueda
+textual** muestra su propia tabla de coincidencias y **Analizar algoritmos** es
+un espacio de trabajo independiente que no muestra datos de la cartera.
 
+- **Inicio**: descripción general del programa, resumen de la cartera,
+  funcionalidades, cobertura de algoritmos con sus complejidades, dataset,
+  flujo de uso y limitaciones.
 - **Analizar algoritmos**: editor de Python, clasificación del patrón,
   complejidad temporal/espacial, tabla de componentes, recurrencia, Teorema
   Maestro, grafo de llamadas y comparación gráfica.
@@ -128,6 +149,15 @@ cartera.
 - **Búsqueda**: secuencial, binaria, ternaria y por interpolación. Antes de
   buscar se ordena una copia de los datos por la variable elegida, requisito de
   los tres últimos algoritmos.
+- **Búsqueda textual**: busca categorías o fragmentos en `loan_intent`,
+  `person_home_ownership`, `loan_grade` y `cb_person_default_on_file`. KMP y la
+  búsqueda ingenua se ejecutan con el mismo patrón para comparar
+  comparaciones, tiempo y estrategia; se muestra la tabla LPS de KMP y se
+  justifica el costo de cada algoritmo.
+- **Indexación avanzada**: índice de clientes con AVL y Rojo-Negro sobre la
+  misma clave. Permite buscar, insertar y eliminar, y compara altura,
+  comparaciones, rotaciones, recoloreos y tiempos; incluye vista reducida de
+  ambos árboles y la justificación de cada regla de equilibrio.
 - **Optimización de cartera**: muestra la matriz de correlación y las variables
   que influyen en la decisión (`loan_percent_income`, `loan_int_rate`,
   `person_income`, `loan_amnt` y `person_emp_length` frente a `loan_status`).
@@ -237,6 +267,52 @@ temporalmente cada registro encontrado y repite la búsqueda hasta que el
 algoritmo no encuentre más. Cada coincidencia conserva sus propias métricas y
 se identifica por su número de registro (`#`). Mientras hay una búsqueda activa,
 la tabla de préstamos muestra únicamente los registros encontrados.
+
+## Búsqueda textual (KMP)
+
+El módulo vive en `src/pages/BusquedaTextual.tsx`, la lógica en
+`src/algorithms/text/` y el estado en `useTextSearch`.
+
+- **Campos**: `loan_intent`, `person_home_ownership`, `loan_grade` y
+  `cb_person_default_on_file`. Las categorías únicas del campo se muestran como
+  chips con su frecuencia.
+- **KMP**: construye la tabla LPS del patrón en O(m) y recorre el texto sin
+  retroceder. Costo O(N + m) en tiempo y O(m) en espacio, donde N es la suma de
+  caracteres de los registros.
+- **Búsqueda ingenua**: compara el patrón desde cada posición. Costo O(N·m) en
+  el peor caso, O(N) en el mejor y O(1) de espacio adicional.
+- **Métricas**: comparaciones de caracteres, comparaciones de preprocesamiento,
+  total, registros coincidentes, ocurrencias y tiempo. Ambas búsquedas se
+  ejecutan con el mismo patrón para que la comparación sea justa.
+- **Justificación**: cada algoritmo tiene una ficha con qué hace, su costo y
+  cuándo conviene. La tabla LPS se muestra para explicar cómo KMP evita repetir
+  comparaciones.
+
+## Indexación avanzada (AVL y Rojo-Negro)
+
+El módulo vive en `src/pages/IndexacionAvanzada.tsx`, la lógica en
+`src/algorithms/trees/` y el estado en `useIndexacion`.
+
+- **Índice de clientes**: cada fila del CSV se convierte en un cliente con
+  nombre e identificador. La clave puede ser `id`, `personIncome`, `loanAmt` o
+  `cbPersonCredHistLength`. Si varios clientes comparten clave, se agrupan en el
+  mismo nodo.
+- **AVL**: mantiene `|alturaIzquierda − alturaDerecha| ≤ 1` en cada nodo. Búsqueda,
+  inserción y eliminación son O(log n); el equilibrio estricto minimiza la
+  altura, pero produce más rotaciones al escribir.
+- **Rojo-Negro**: usa colores e invariantes (raíz negra, sin rojos consecutivos e
+  igual altura negra en todas las ramas). También es O(log n), con árbol algo más
+  alto pero usualmente menos ajustes estructurales.
+- **Dinamismo**: ambos índices se construyen con la misma clave y permiten
+  insertar y eliminar un cliente de prueba. Se muestra el costo de la última
+  operación (comparaciones, rotaciones, recoloreos y tiempo).
+- **Mediciones**: tiempo de construcción, altura, comparaciones, rotaciones,
+  recoloreaciones y tiempo por búsqueda (promedio de 200 consultas idénticas).
+  Las comparaciones se usan como métrica estable porque el tiempo depende del
+  navegador.
+- **Justificación**: la tabla de comparación explica cada métrica, las fichas
+  indican qué hace cada árbol y cuándo conviene, y una vista reducida de 12
+  claves permite comprobar visualmente el equilibrio y los colores.
 
 ## Análisis de grafo (Dijkstra)
 

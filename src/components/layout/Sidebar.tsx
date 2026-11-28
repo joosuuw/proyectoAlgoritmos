@@ -6,6 +6,8 @@ export type ModuleId =
   | "analizador"
   | "ordenamiento"
   | "busqueda"
+  | "textual"
+  | "indexacion"
   | "optimizacion"
   | "grafos";
 
@@ -49,6 +51,29 @@ const MODULES: ModuleItem[] = [
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
         <circle cx="10.5" cy="10.5" r="5.5" />
         <path d="m15 15 4.5 4.5" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  {
+    id: "textual",
+    label: "Búsqueda Textual",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+        <path d="M4 6h9M4 10h6M4 14h4" strokeLinecap="round" />
+        <circle cx="16" cy="15" r="3.5" />
+        <path d="m18.6 17.6 3 3" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  {
+    id: "indexacion",
+    label: "Indexación avanzada",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+        <circle cx="12" cy="4.5" r="2.2" />
+        <circle cx="5.5" cy="18" r="2.2" />
+        <circle cx="18.5" cy="18" r="2.2" />
+        <path d="M10.6 6.5 6.8 15.9M13.4 6.5l3.8 9.4" strokeLinecap="round" />
       </svg>
     ),
   },
